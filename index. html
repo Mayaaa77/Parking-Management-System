@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Parking Management System</title>
+<meta name="claude:search" content="A clickable parking lot prototype with 20 slots. Park, remove and search vehicles and watch occupied and available counts update. Looks like a top-down parking bay map.">
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;700&family=Barlow+Condensed:wght@700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light;--bg:#e9edf0;--card:#fff;--ink:#17222c;--mute:#55636f;--road:#2f3a44;--line:#f4f6f7;--sign:#1459b8;--car:#f5c518;--bad:#b3261e;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;--bg:#10171d;--card:#1b252e;--ink:#edf1f4;--mute:#a4b2be;--road:#28333d;--sign:#2f74d6;--bad:#ff8a80}}
+:root[data-theme="dark"]{color-scheme:dark;--bg:#10171d;--card:#1b252e;--ink:#edf1f4;--mute:#a4b2be;--road:#28333d;--sign:#2f74d6;--bad:#ff8a80}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Barlow,system-ui,sans-serif}
+main{max-width:640px;margin:auto;padding:16px}
+h1{font:700 2rem/1.05 'Barlow Condensed',sans-serif;margin:0 0 4px}
+.count{display:flex;gap:16px;margin:0 0 12px;color:var(--mute)}
+.count b{color:var(--ink)}
+form{background:var(--card);padding:12px;border-radius:8px;display:grid;grid-template-columns:1fr 100px;gap:8px}
+input,select,button{font:inherit;padding:10px;border-radius:6px;border:1px solid var(--mute);background:var(--card);color:var(--ink);min-width:0}
+.acts{grid-column:1/-1;display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+button{cursor:pointer;font-weight:700}
+button.main{background:var(--sign);border-color:var(--sign);color:#fff}
+#msg{min-height:1.5em;margin:10px 0;font-weight:500}
+#msg.bad{color:var(--bad)}
+.lot{background:var(--road);border-radius:10px;padding:12px;display:grid;grid-template-columns:repeat(4,1fr);gap:14px 0}
+@media(min-width:520px){.lot{grid-template-columns:repeat(5,1fr)}}
+.slot{border:0;border-left:2px solid var(--line);border-right:2px solid var(--line);border-radius:0;background:none;color:var(--line);height:84px;padding:4px;display:flex;flex-direction:column;align-items:center;justify-content:space-between;font-size:.75rem}
+.slot.full{background:var(--car);color:#17222c;box-shadow:inset 0 0 0 4px var(--road)}
+.slot.hit{outline:3px solid #6fd3ff;outline-offset:-3px}
+.slot span:first-child{font:700 1.3rem 'Barlow Condensed',sans-serif}
+.slot span:nth-child(2){word-break:break-all;line-height:1.1}
+</style>
+</head>
+<body>
+<main>
+<h1>Parking Management System</h1>
+<p class="count"><span><b id="occ">0</b> occupied</span><span><b id="free">20</b> available</span><span><b>20</b> total</span></p>
+<form id="f">
+<input id="num" placeholder="Vehicle number" aria-label="Vehicle number" autocomplete="off" autocapitalize="characters" maxlength="12">
+<select id="type" aria-label="Vehicle type"><option>Car</option><option>Bike</option><option>Other</option></select>
+<div class="acts"><button class="main">Park</button><button type="button" id="find">Search</button><button type="button" id="rem">Remove</button></div>
+</form>
+<div id="msg" role="status">Enter a vehicle number to begin. Tap a filled slot to select it.</div>
+<div class="lot" id="lot"></div>
+</main>
+<script>
+const slots=Array(20).fill(null);
+const $=id=>document.getElementById(id);
+let hit=-1;
+function say(t,bad){$('msg').textContent=t;$('msg').className=bad?'bad':''}
+function draw(){
+  $('lot').replaceChildren(...slots.map((v,i)=>{
+    const b=document.createElement('button');
+    b.type='button';
+    b.className='slot'+(v?' full':'')+(i===hit?' hit':'');
+    for(const t of [i+1,v?v.n:'',v?v.t:'Free']){const s=document.createElement('span');s.textContent=t;b.append(s)}
+    b.onclick=()=>{hit=i;if(v){$('num').value=v.n;say('Slot '+(i+1)+': '+v.n+' ('+v.t+')')}else say('Slot '+(i+1)+' is available.');draw()};
+    return b;
+  }));
+  const o=slots.filter(Boolean).length;
+  $('occ').textContent=o;$('free').textContent=20-o;
+}
+function read(){
+  const n=$('num').value.replace(/\s/g,'').toUpperCase();
+  if(!n)say('Enter a vehicle number first.',true);
+  return n;
+}
+const find=n=>slots.findIndex(v=>v&&v.n===n);
+$('f').onsubmit=e=>{
+  e.preventDefault();
+  const n=read();if(!n)return;
+  if(find(n)>=0)return say('This vehicle is already parked.',true);
+  const i=slots.indexOf(null);
+  if(i<0)return say('Parking is full. No slot available.',true);
+  slots[i]={n,t:$('type').value};hit=i;
+  say('Vehicle parked in slot '+(i+1)+'.');$('num').value='';draw();
+};
+$('find').onclick=()=>{
+  const n=read();if(!n)return;
+  hit=find(n);
+  if(hit<0)say('Vehicle not found in the parking area.',true);
+  else say('Vehicle found: slot '+(hit+1)+', type: '+slots[hit].t+'.');
+  draw();
+};
+$('rem').onclick=()=>{
+  const n=read();if(!n)return;
+  const i=find(n);
+  if(i<0)return say('Vehicle not found.',true);
+  slots[i]=null;hit=-1;say(n+' removed from slot '+(i+1)+'.');$('num').value='';draw();
+};
+draw();
+</script>
+</body>
+</html>
